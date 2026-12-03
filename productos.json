@@ -124,15 +124,6 @@
     ]
   },
   {
-    "nombre": "Kioto Burdeos",
-    "precio": 30,
-    "categoria": "Kioto",
-    "tipo": "bolsos",
-    "imagenes": [
-      "fotos/kioto burdeos fb.jpg"
-    ]
-  },
-  {
     "nombre": "Kioto Negro",
     "precio": 30,
     "categoria": "Kioto",
