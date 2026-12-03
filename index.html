@@ -6,11 +6,35 @@
   <title>MARUCHI'S · Complementos hechos a mano</title>
   <meta name="description" content="MARUCHI'S — bolsos, gorros, collares y cuelgamóviles artesanales hechos a mano. Envíos a toda España." />
 
-  <!-- Open Graph para compartir en redes -->
+  <!-- Open Graph para compartir en redes (WhatsApp, Instagram, Facebook…).
+       La imagen debe ser una URL absoluta y pesar poco (<300 KB) para que WhatsApp la muestre. -->
+  <meta property="og:site_name" content="MARUCHI'S" />
   <meta property="og:title" content="MARUCHI'S · Complementos hechos a mano" />
   <meta property="og:description" content="Bolsos, gorros, collares y cuelgamóviles artesanales. Hecho a mano con cariño." />
-  <meta property="og:image" content="fotos/MARUCHIS 1.jpg" />
+  <meta property="og:url" content="https://www.maruchis.com/" />
+  <meta property="og:image" content="https://www.maruchis.com/og-image.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="1200" />
+  <meta property="og:image:alt" content="Bolso de crochet MARUCHI'S" />
   <meta property="og:type" content="website" />
+  <meta property="og:locale" content="es_ES" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <link rel="preload" href="fonts/TANTWINKLE.woff2" as="font" type="font/woff2" crossorigin />
+
+  <script>
+    // Las fotos se piden primero en versión ligera (fotos/mini/*.webp). Si esa
+    // miniatura no existe se usa la original (data-full); si tampoco carga,
+    // se marca el contenedor para mostrar un aviso en vez del icono roto.
+    function fotoError(img){
+      var full = img.getAttribute('data-full');
+      if(full && img.getAttribute('src') !== full){ img.src = full; return; }
+      img.onerror = null;
+      img.classList.add('rota');
+      var c = img.closest('.thumb, .frame, .about-img');
+      if(c) c.classList.add('sin-foto');
+    }
+  </script>
 
   <style>
     @font-face {
@@ -221,6 +245,7 @@
       align-items:center; justify-content:center; color:var(--muted);
       font-family:var(--display); font-size:.95rem;
     }
+    .frame.sin-foto img, .about-img.sin-foto img{ visibility:hidden; }
 
     /* ---------- GALLERY MODAL ---------- */
     .modal{ position:fixed; inset:0; z-index:1000; display:none; background:rgba(20,18,16,.96); }
@@ -236,6 +261,12 @@
       transition:transform .25s ease; cursor:zoom-in;
     }
     .modal-stage img.zoomed{ transform:scale(2); cursor:zoom-out; }
+    /* Foto de la galería que no carga */
+    .modal-stage.sin-foto img{ visibility:hidden; }
+    .modal-stage.sin-foto::after{
+      content:'Foto no disponible'; position:absolute; inset:0; pointer-events:none;
+      display:flex; align-items:center; justify-content:center; color:#cfcabf; font-size:.95rem;
+    }
 
     /* Animaciones de transición entre fotos */
     /* Misma producto: deslizamiento horizontal limpio */
@@ -268,6 +299,7 @@
     .thumbs{ display:flex; gap:.5rem; justify-content:center; padding:1rem; overflow-x:auto; }
     .thumbs img{ width:54px; height:72px; object-fit:cover; border-radius:6px; opacity:.5; cursor:pointer; border:2px solid transparent; transition:.15s; }
     .thumbs img.active{ opacity:1; border-color:#fff; }
+    .thumbs img.rota{ display:none; }
     .thumbs.single{ display:none; }
 
     .modal-order{ text-align:center; padding:0 1rem 1.2rem; }
@@ -325,9 +357,10 @@
           </div>
         </div>
         <div class="hero-gallery">
-          <div class="frame"><img src="fotos/foto principal.jpg" alt="Complementos artesanales MARUCHI'S" loading="lazy"></div>
-          <div class="frame"><img src="fotos/foto principal2.jpg" alt="Complementos artesanales MARUCHI'S" loading="lazy"></div>
-          <div class="frame"><img src="fotos/foto principal3.jpg" alt="Complementos artesanales MARUCHI'S" loading="lazy"></div>
+          <!-- Fotos visibles nada más entrar: sin lazy, para que no aparezcan cuadros en blanco -->
+          <div class="frame"><img src="fotos/mini/foto principal.webp" data-full="fotos/foto principal.jpg" onerror="fotoError(this)" alt="Complementos artesanales MARUCHI'S" fetchpriority="high"></div>
+          <div class="frame"><img src="fotos/mini/foto principal2.webp" data-full="fotos/foto principal2.jpg" onerror="fotoError(this)" alt="Complementos artesanales MARUCHI'S"></div>
+          <div class="frame"><img src="fotos/mini/foto principal3.webp" data-full="fotos/foto principal3.jpg" onerror="fotoError(this)" alt="Complementos artesanales MARUCHI'S"></div>
         </div>
       </div>
     </section>
@@ -344,7 +377,7 @@
             <p>Si buscas un regalo diferente o un detalle para ti, escríbenos: estaremos encantadas de ayudarte con tallas, colores y materiales.</p>
           </div>
           <div class="about-img">
-            <img src="fotos/foto principal4.jpg" alt="Complementos artesanales MARUCHI'S hechos a mano" loading="lazy">
+            <img src="fotos/mini/foto principal4.webp" data-full="fotos/foto principal4.jpg" onerror="fotoError(this)" alt="Complementos artesanales MARUCHI'S hechos a mano" loading="lazy">
           </div>
         </div>
         <div class="features">
@@ -426,7 +459,7 @@
     </div>
     <div class="modal-stage" id="stage">
       <button class="nav-arrow prev" id="anterior" aria-label="Imagen anterior">&#8249;</button>
-      <img id="modal-imagen" src="" alt="">
+      <img id="modal-imagen" alt="">
       <button class="nav-arrow next" id="siguiente" aria-label="Imagen siguiente">&#8250;</button>
       <span class="modal-counter" id="contador-img"></span>
     </div>
@@ -460,6 +493,9 @@
     const $buscador  = document.getElementById('buscador');
     const $contador  = document.getElementById('contador');
     const $soloDisponibles = document.getElementById('soloDisponibles');
+
+    // Ruta de la miniatura ligera: fotos/x.jpg -> fotos/mini/x.webp
+    function miniatura(src){ return src.replace(/^fotos\//, 'fotos/mini/').replace(/\.jpe?g$/i, '.webp'); }
 
     function capitalizar(t){ return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
     function etiquetaTipo(t){ return ETIQUETAS_TIPO[t] || capitalizar(t); }
@@ -497,8 +533,8 @@
         if(estado.agotado) div.classList.add('agotado');
         div.innerHTML = `
           <div class="thumb">
-            <img src="${p.imagenes[0]}" alt="${p.nombre}" loading="lazy"
-                 onerror="this.closest('.thumb').classList.add('sin-foto')">
+            <img src="${miniatura(p.imagenes[0])}" data-full="${p.imagenes[0]}" alt="${p.nombre}" loading="lazy"
+                 onerror="fotoError(this)">
             ${estado.html}
             ${multi}
           </div>
@@ -608,7 +644,9 @@
       miniaturas.classList.toggle('single', imgs.length <= 1);
       imgs.forEach((src, i) => {
         const t = document.createElement('img');
-        t.src = src; t.alt = `${p.nombre} ${i+1}`; t.loading = 'lazy';
+        t.dataset.full = src;
+        t.onerror = () => fotoError(t);
+        t.src = miniatura(src); t.alt = `${p.nombre} ${i+1}`; t.loading = 'lazy';
         t.addEventListener('click', () => mostrar(i, 'misma', i >= idx ? 1 : -1));
         miniaturas.appendChild(t);
       });
@@ -625,6 +663,7 @@
     function mostrar(i, tipo, dir){
       idx = (i + imgs.length) % imgs.length;
       modalImg.classList.remove('zoomed');
+      stage.classList.remove('sin-foto');
       modalImg.src = imgs[idx];
       contadorImg.textContent = imgs.length > 1 ? `${idx+1} / ${imgs.length}` : '';
       [...miniaturas.children].forEach((t, n) => t.classList.toggle('active', n === idx));
@@ -686,6 +725,10 @@
     btnPrev.addEventListener('click', e => { e.stopPropagation(); anterior(); });
     btnNext.addEventListener('click', e => { e.stopPropagation(); siguiente(); });
     btnCerrar.addEventListener('click', cerrar);
+
+    // Foto que no carga: aviso en lugar de pantalla vacía
+    modalImg.addEventListener('error', () => stage.classList.add('sin-foto'));
+    modalImg.addEventListener('load',  () => stage.classList.remove('sin-foto'));
 
     // Zoom al tocar/click la imagen
     modalImg.addEventListener('click', e => {

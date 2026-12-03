@@ -5,6 +5,10 @@ on:
     - cron: "*/30 * * * *"  # Cada 30 minutos
   workflow_dispatch:        # Permite ejecución manual
 
+permissions:
+  contents: write   # para subir fotos/catálogo actualizados
+  actions: write    # para mantener activa la tarea programada (ver abajo)
+
 jobs:
   sync:
     runs-on: ubuntu-latest
@@ -13,8 +17,18 @@ jobs:
       GDRIVE_CREDENTIALS: ${{ secrets.GDRIVE_CREDENTIALS }}
 
     steps:
+      # GitHub desactiva las tareas programadas de un repositorio público tras
+      # 60 días sin actividad (pasó en agosto de 2026). Volver a "activar" el
+      # workflow desde dentro reinicia ese contador sin crear commits vacíos.
+      - name: Mantener activa la sincronización
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/ejecuta_script_py.yml/enable"
+
       - name: Clonar repositorio
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
         with:
           persist-credentials: false
 

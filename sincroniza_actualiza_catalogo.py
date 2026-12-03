@@ -1,6 +1,7 @@
 import os
 import io
 import json
+import unicodedata
 import pandas as pd
 from pathlib import Path
 from google.oauth2 import service_account
@@ -93,6 +94,42 @@ def convert_and_save_image(input_path, output_path, max_size=1600):
         print(f"Error convirtiendo {input_path}: {e}")
 
 
+# Miniaturas ligeras (WebP) para la rejilla de la tienda y la portada.
+# La web carga fotos/mini/<nombre>.webp y, si no existe, usa la foto original.
+CARPETA_MINIATURAS = "fotos/mini"
+
+def crear_miniatura(origen, destino, max_size=800, calidad=78):
+    try:
+        with Image.open(origen) as img:
+            img = ImageOps.exif_transpose(img).convert("RGB")
+            img.thumbnail((max_size, max_size), Image.LANCZOS)
+            img.save(destino, "WEBP", quality=calidad, method=6)
+        return True
+    except Exception as e:
+        print(f"Error creando miniatura de {origen}: {e}")
+        return False
+
+# Crea la miniatura de cada foto que todavía no la tenga.
+def generar_miniaturas(carpeta_fotos="fotos", carpeta_mini=CARPETA_MINIATURAS):
+    Path(carpeta_mini).mkdir(parents=True, exist_ok=True)
+    creadas = 0
+    for foto in sorted(Path(carpeta_fotos).iterdir()):
+        if not foto.is_file() or foto.suffix.lower() not in (".jpg", ".jpeg"):
+            continue
+        mini = Path(carpeta_mini) / (foto.stem + ".webp")
+        if mini.exists():
+            continue
+        if crear_miniatura(foto, mini):
+            creadas += 1
+    print(f"🖼️  Miniaturas nuevas: {creadas}")
+
+
+# Clave para comparar nombres de archivo sin importar mayúsculas ni cómo
+# esté codificada la tilde (GitHub Pages sí distingue mayúsculas; Windows no).
+def clave_archivo(nombre):
+    return unicodedata.normalize("NFC", nombre).strip().lower()
+
+
 # Convierte el valor de la celda "stock" en un entero >= 0.
 # Devuelve None si la columna no existe o la celda está vacía / no es un número
 # (en ese caso la web trata el producto como disponible).
@@ -109,13 +146,30 @@ def parse_stock(row):
 def generar_json_desde_excel(ruta_excel, carpeta_fotos, ruta_json):
     df = pd.read_excel(ruta_excel)
 
+    # Nombre real de cada foto en disco, indexado sin mayúsculas/tildes raras.
+    fotos_en_disco = {
+        clave_archivo(f.name): f.name
+        for f in Path(carpeta_fotos).iterdir() if f.is_file()
+    }
+
     productos = []
     for _, row in df.iterrows():
-        imagenes = [
-            os.path.join(carpeta_fotos, os.path.splitext(str(row[col]))[0] + '.jpg')
+        pedidas = [
+            os.path.splitext(str(row[col]))[0] + '.jpg'
             for col in df.columns
             if col.startswith("imagen") and pd.notna(row[col])
         ]
+        imagenes = []
+        for nombre_foto in pedidas:
+            real = fotos_en_disco.get(clave_archivo(nombre_foto))
+            if real:
+                imagenes.append(f"{carpeta_fotos}/{real}")
+            else:
+                print(f"⚠️  '{row['nombre']}': no existe la foto '{nombre_foto}'")
+        # Si no se encuentra ninguna, se mantienen las rutas pedidas para que
+        # la web muestre "Próximamente" en lugar de ocultar el producto.
+        if not imagenes:
+            imagenes = [f"{carpeta_fotos}/{n}" for n in pedidas]
         producto = {
             "nombre": row["nombre"],
             "precio": row["precio"],
@@ -164,6 +218,9 @@ def main():
         download_file(service, file['id'], temp_path)
         convert_and_save_image(temp_path, local_jpg_path)
         os.remove(temp_path)
+
+    # Miniaturas para que la tienda cargue rápido (solo las que falten)
+    generar_miniaturas("fotos")
 
     # Descargar el archivo catalogo.xlsx
     catalog_file = next((f for f in list_files_in_folder(service, web_id) if f['name'] == 'catalogo.xlsx'), None)
