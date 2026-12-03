@@ -20,6 +20,29 @@
   <meta property="og:locale" content="es_ES" />
   <meta name="twitter:card" content="summary_large_image" />
 
+  <link rel="canonical" href="https://www.maruchis.com/" />
+
+  <!-- Iconos: pestaña del navegador, pantalla de inicio del móvil -->
+  <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta name="theme-color" content="#ffffff" />
+
+  <!-- Datos de la marca para Google (nombre, logo, contacto, Instagram) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "name": "MARUCHI'S",
+    "url": "https://www.maruchis.com/",
+    "logo": "https://www.maruchis.com/icon-512.png",
+    "image": "https://www.maruchis.com/og-image.jpg",
+    "description": "Bolsos, gorros, collares y cuelgamóviles artesanales hechos a mano. Envíos a toda España.",
+    "email": "maruchis.brand@gmail.com",
+    "sameAs": ["https://www.instagram.com/maruchis.brand"]
+  }
+  </script>
+
   <link rel="preload" href="fonts/TANTWINKLE.woff2" as="font" type="font/woff2" crossorigin />
 
   <script>
@@ -324,8 +347,18 @@
     .thumbs img.rota{ display:none; }
     .thumbs.single{ display:none; }
 
-    .modal-order{ text-align:center; padding:0 1rem 1.2rem; }
-    .modal-order a{ color:#fff; text-decoration:underline; font-size:.85rem; }
+    .modal-order{ text-align:center; padding:0 1rem 1.1rem; }
+    .pedir-txt{ margin:0 0 .55rem; color:#cfcabf; font-size:.82rem; }
+    .pedir-btns{ display:flex; gap:.5rem; justify-content:center; flex-wrap:wrap; }
+    .pedir-btn{
+      color:#fff; text-decoration:none; font-size:.8rem; letter-spacing:.05em; text-transform:uppercase;
+      border:1.5px solid rgba(255,255,255,.55); border-radius:999px; padding:.45rem 1.1rem; transition:.15s;
+    }
+    .pedir-btn:hover{ background:#fff; color:#1d1d1d; border-color:#fff; }
+    .pedir-btn.principal{ background:#fff; color:#1d1d1d; border-color:#fff; }
+    .pedir-btn.principal:hover{ opacity:.85; }
+    .pedir-btn[hidden]{ display:none; }
+    .pedir-nota{ margin:.55rem 0 0; color:#cfcabf; font-size:.75rem; }
 
     @media (max-width:680px){
       .modal-stage img{ max-width:100%; }
@@ -473,7 +506,7 @@
   </section>
 
   <footer class="site">
-    <p>© 2025 MARUCHI'S · Hecho con 🤎</p>
+    <p>© <span id="anio">2026</span> MARUCHI'S · Hecho con 🤎</p>
   </footer>
 
   <!-- ===================== MODAL GALERÍA ===================== -->
@@ -490,7 +523,13 @@
     </div>
     <div class="thumbs" id="miniaturas"></div>
     <div class="modal-order">
-      <a href="mailto:maruchis.brand@gmail.com?subject=Pedido%20MARUCHI'S" id="pedir">¿Te gusta? Escríbenos para pedirlo →</a>
+      <p class="pedir-txt" id="pedir-txt">¿Te gusta? Escríbenos para pedirlo</p>
+      <div class="pedir-btns">
+        <a class="pedir-btn principal" id="pedir-ig" href="https://ig.me/m/maruchis.brand" target="_blank" rel="noopener">Instagram</a>
+        <a class="pedir-btn" id="pedir-wa" href="#" target="_blank" rel="noopener" hidden>WhatsApp</a>
+        <a class="pedir-btn" id="pedir" href="mailto:maruchis.brand@gmail.com">Email</a>
+      </div>
+      <p class="pedir-nota" id="pedir-nota" hidden>Te hemos copiado el mensaje: solo tienes que pegarlo en Instagram.</p>
     </div>
   </div>
 
@@ -498,6 +537,15 @@
     // =========================================================
     //  Datos y utilidades
     // =========================================================
+    // Datos de contacto para los botones de pedido de la galería.
+    // WhatsApp: número con prefijo de país, solo cifras (p. ej. '34600111222').
+    // Mientras esté vacío, el botón de WhatsApp no se muestra.
+    const CONTACTO = {
+      email: 'maruchis.brand@gmail.com',
+      instagram: 'maruchis.brand',
+      whatsapp: ''
+    };
+
     const ETIQUETAS_TIPO = {
       bolsos: 'Bolsos',
       gorros: 'Gorros',
@@ -652,6 +700,11 @@
     const btnNext    = document.getElementById('siguiente');
     const btnCerrar  = document.getElementById('cerrar');
     const btnPedir   = document.getElementById('pedir');
+    const btnPedirIg = document.getElementById('pedir-ig');
+    const btnPedirWa = document.getElementById('pedir-wa');
+    const pedirTxt   = document.getElementById('pedir-txt');
+    const pedirNota  = document.getElementById('pedir-nota');
+    let mensajeActual = '';   // mensaje de pedido del producto que se está viendo
 
     let imgs = [];        // imágenes del producto actual
     let idx = 0;          // índice de imagen dentro del producto
@@ -681,13 +734,18 @@
       const agotado = typeof p.stock === 'number' && p.stock <= 0;
       const estadoTxt = agotado ? ' · Agotado' : '';
       modalTitle.innerHTML = `${p.nombre}<span class="precio">${p.precio} €${estadoTxt}</span>`;
-      if(agotado){
-        btnPedir.textContent = 'Agotado · escríbenos para encargarlo →';
-        btnPedir.href = `mailto:maruchis.brand@gmail.com?subject=${encodeURIComponent("Encargo MARUCHI'S: " + p.nombre)}`;
-      } else {
-        btnPedir.textContent = '¿Te gusta? Escríbenos para pedirlo →';
-        btnPedir.href = `mailto:maruchis.brand@gmail.com?subject=${encodeURIComponent("Pedido MARUCHI'S: " + p.nombre)}`;
-      }
+      // Pedido: el mensaje ya lleva el modelo y el precio
+      const nombre = String(p.nombre).trim();
+      mensajeActual = agotado
+        ? `¡Hola! Me gustaría encargar el modelo ${nombre} (${p.precio} €), que aparece agotado en la web. ¿Sería posible?`
+        : `¡Hola! Me interesa el modelo ${nombre} (${p.precio} €) que he visto en la web. ¿Está disponible?`;
+      const asunto = (agotado ? "Encargo MARUCHI'S: " : "Pedido MARUCHI'S: ") + nombre;
+      pedirTxt.textContent = agotado ? 'Agotado · escríbenos para encargarlo' : '¿Te gusta? Escríbenos para pedirlo';
+      btnPedir.href = `mailto:${CONTACTO.email}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(mensajeActual + '\n\n')}`;
+      btnPedirIg.href = `https://ig.me/m/${CONTACTO.instagram}`;
+      btnPedirWa.hidden = !CONTACTO.whatsapp;
+      if(CONTACTO.whatsapp) btnPedirWa.href = `https://wa.me/${CONTACTO.whatsapp}?text=${encodeURIComponent(mensajeActual)}`;
+      pedirNota.hidden = true;
 
       // miniaturas
       miniaturas.innerHTML = '';
@@ -785,6 +843,30 @@
     btnNext.addEventListener('click', e => { e.stopPropagation(); siguiente(); });
     btnCerrar.addEventListener('click', () => cerrar());
 
+    // Instagram no permite dejar el mensaje escrito en el enlace: lo copiamos
+    // al portapapeles para que solo haya que pegarlo.
+    function copiarTexto(texto){
+      // Método antiguo, para navegadores que bloquean el portapapeles moderno
+      const alternativo = () => {
+        const ta = document.createElement('textarea');
+        ta.value = texto; ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+        document.body.appendChild(ta);
+        ta.select(); ta.setSelectionRange(0, texto.length);
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch(e){}
+        ta.remove();
+        return ok ? Promise.resolve() : Promise.reject();
+      };
+      if(navigator.clipboard && window.isSecureContext){
+        return navigator.clipboard.writeText(texto).catch(alternativo);
+      }
+      return alternativo();
+    }
+    btnPedirIg.addEventListener('click', () => {
+      copiarTexto(mensajeActual).then(() => { pedirNota.hidden = false; }).catch(() => {});
+    });
+
     // Foto que no carga: aviso en lugar de pantalla vacía
     modalImg.addEventListener('error', () => stage.classList.add('sin-foto'));
     modalImg.addEventListener('load',  () => stage.classList.remove('sin-foto'));
@@ -823,6 +905,9 @@
       }
       touchX = touchY = null;
     }, { passive:true });
+
+    // Año del pie siempre al día
+    document.getElementById('anio').textContent = new Date().getFullYear();
 
     // =========================================================
     //  Menú móvil
